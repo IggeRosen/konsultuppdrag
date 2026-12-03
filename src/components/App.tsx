@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MatchedAssignment, SourceStatus } from "@/lib/types";
 import type { DuplicateReport } from "@/lib/duplicates";
 import Duplicates, { ConfidenceBadge } from "./Duplicates";
+import History from "./History";
 
 interface ApiResponse {
   keywords: string[];
@@ -82,7 +83,7 @@ export default function App() {
   const [saved, setSaved] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [tab, setTab] = useState<"list" | "dups">("list");
+  const [tab, setTab] = useState<"list" | "dups" | "history">("list");
   const [dups, setDups] = useState<DuplicateReport | null>(null);
   const [dupLoading, setDupLoading] = useState(false);
   const [dupError, setDupError] = useState<string | null>(null);
@@ -248,7 +249,14 @@ export default function App() {
         <button aria-pressed={tab === "dups"} onClick={() => setTab("dups")}>
           Dubbletter{dups ? ` (${dups.redundant})` : ""}
         </button>
+        <button aria-pressed={tab === "history"} onClick={() => setTab("history")}>
+          Historik
+        </button>
       </nav>
+
+      <div hidden={tab !== "history"}>
+        <History active={tab === "history"} />
+      </div>
 
       {tab === "dups" && <Duplicates report={dups} loading={dupLoading} error={dupError} focus={dupFocus} />}
 

@@ -36,6 +36,40 @@ säkerhetsintervall, en värmekarta över hur många annonser från varje källa
 visar en matris med bedömd sannolikhet för varje par. I uppdragslistan märks dubbletter med säkerhet och övriga källor, och "Dölj säkra dubbletter"
 visar bara en annons per grupp av säkra dubbletter.
 
+## Historik
+
+Fliken **Historik** visar hur mängden och typen av uppdrag förändras över tid. Varje natt (Vercel Cron,
+`vercel.json`, kl. 04.17 UTC) hämtar `/api/history/snapshot` alla källor och sparar varje uppdrag i Postgres
+med första och senaste dag det sågs (`src/lib/history/`). Ett uppdrag är *aktivt* de dagar det finns ute, *nytt*
+den dag det först syns och *försvunnet* den dag det inte längre syns; den första körningen är en utgångspunkt och
+räknas inte som nya. Svarar en källa inte en natt förlängs dess uppdrag i stället för att räknas som försvunna.
+
+Varje uppdrag klassas regelbaserat (`src/lib/classify.ts`):
+
+- **Typ av uppdrag**: språk (C, C++, C#/.NET, Java, Python, JavaScript/TypeScript, Go, Rust, Kotlin), roll
+  (projektledning, testledning, testautomatisering, test/QA, systemutveckling, arkitektur, affärsanalys/krav,
+  agil coach/Scrum, UX, infrastruktur/drift) och område (PLM, AI/ML, DevOps/moln, data/BI, inbyggda system,
+  säkerhet, SAP/affärssystem). Titeln räcker; i beskrivningen krävs oftast två omnämnanden (PLM och språk ett).
+- **Region** (Stockholm, Göteborg, Skåne, Östergötland, Mälardalen, Småland, Norrland, övriga Sverige, distans,
+  utomlands), **arbetsform**, **senioritet** (titel eller krav på års erfarenhet), **timpris** (kr/tim där källan
+  anger det), **uppdragslängd** och **omfattning**.
+
+Vyn visar aktiva uppdrag per dag, nya och försvunna per dag, utveckling per vecka uppdelat på typ, källa, region,
+arbetsform, senioritet, omfattning eller längd (aktiva eller nya), vanligaste kunderna, timpris och
+uppdragslängd per typ och hur många dagar uppdragen ligger ute per källa. Filter: period, källa och typ.
+`GET /api/history?days=180&source=…&category=…` ger samma data som JSON.
+
+Så aktiveras historiken:
+
+1. Vercel-projektet → *Storage* → *Marketplace* → **Neon** (gratisnivån räcker) och koppla databasen till projektet.
+   Då sätts `DATABASE_URL`. Gör en ny driftsättning. Tabellerna skapas automatiskt.
+2. Valfritt: `CRON_SECRET` (Vercel skickar den till cron-anropet; krävs för att ta om dagens bild med `?force=1`).
+   Utan nyckel kan `/api/history/snapshot` bara ta dagens bild om den saknas, så första bilden kan tas direkt med
+   knappen i fliken.
+3. Valfritt: `HISTORY_KEYWORDS` (kommaseparerade) tar även med Platsbanken och Brainvilles sökning på de orden.
+
+Testerna för databasdelen körs mot en riktig Postgres när `TEST_DATABASE_URL` är satt, annars hoppas de över.
+
 ## Arkitektur
 
 ```
@@ -64,6 +98,9 @@ src/lib/sources/asociety.ts           A Society (RSC-data på uppdragslistan, ba
 src/lib/sources/ted.ts                TED (EU:s öppna sök-API för upphandlingar, svenska köpare)
 src/lib/duplicates.ts                dubblettanalys (säkra och misstänkta dubbletter)
 src/components/Duplicates.tsx        dubblettvyn (nyckeltal, diagram, värmekarta, grupper)
+src/components/History.tsx           historikvyn (nyckeltal, diagram över tid, fördelningar)
+src/lib/classify.ts                  klassning av uppdrag (typ, region, arbetsform, senioritet, pris, längd)
+src/lib/history/                     databas, daglig ögonblicksbild och statistik
 src/lib/sources/platsbanken.ts       Platsbanken via Arbetsförmedlingens JobSearch-API (bara vid nyckelordssökning)
 src/lib/sources/emagine-search.ts    sökförfrågan: portalens format + inlärning ur valideringsfel
 src/lib/sweden.ts                    Sverigefilter för källor med uppdrag i flera länder
@@ -341,7 +378,7 @@ npm run build
 ## Publicera på Vercel
 
 1. Importera repot på vercel.com → *Add New Project* (ramverket känns igen som Next.js).
-2. Ingen konfiguration krävs. Valfria miljövariabler: `BRAINVILLE_COMPANY_IDS`, `BRAINVILLE_MAX_PAGES`, `BRAINVILLE_MAX_DETAILS`, `BRAINVILLE_MAX_KEYWORDS`, `BRAINVILLE_KEYWORD_PAGES`, `CINODE_LOAD_MORE_URL`, `CINODE_MAX_PAGES`, `CINODE_MAX_SITEMAP`, `CINODE_MAX_DETAILS`, `EWORK_API_URL`, `EWORK_MAX_PAGES`, `EWORK_MAX_SITEMAP`, `EWORK_MAX_DETAILS`, `KEYMAN_MAX_PAGES`, `KEYMAN_MAX_SITEMAP`, `KEYMAN_MAX_DETAILS`, `MAGNIT_GATEWAY_URL`, `MAGNIT_ALL_COUNTRIES`, `MAGNIT_PAGE_SIZE`, `MAGNIT_MAX_PAGES`, `MAGNIT_MAX_DETAILS`, `EMAGINE_API_URL`, `EMAGINE_SEARCH_BODY`, `EMAGINE_ALL_COUNTRIES`, `EMAGINE_MAX_PAGES`, `EMAGINE_MAX_SITEMAP`, `EMAGINE_MAX_DETAILS`, `PLATSBANKEN_MAX_KEYWORDS`, `PLATSBANKEN_PER_KEYWORD`, `JOBTECH_API_URL`, `JOBTECH_API_KEY`, `ITJOBB_MAX_DETAILS`, `KVADRAT_MAX_PAGES`, `ADADIGITAL_MAX_DETAILS`, `NEXER_ALL_COUNTRIES`, `WISE_MAX_PAGES`, `WISE_MAX_DETAILS`, `EXPERIS_MAX_DETAILS`, `EXPERIS_ALL_TYPES`, `ACADEMICWORK_MAX_DETAILS`, `ACADEMICWORK_ALL_TYPES`, `RIGHTPEOPLE_ALL_COUNTRIES`, `GIGSTEP_MAX_DETAILS`, `GIGSTEP_ALL_TYPES`, `ASOCIETY_ALL_COUNTRIES`, `TED_QUERY`, `TED_FIELDS`, `TED_MAX_PAGES`, `TED_ALL_TYPES`.
+2. Ingen konfiguration krävs. Valfria miljövariabler: `BRAINVILLE_COMPANY_IDS`, `BRAINVILLE_MAX_PAGES`, `BRAINVILLE_MAX_DETAILS`, `BRAINVILLE_MAX_KEYWORDS`, `BRAINVILLE_KEYWORD_PAGES`, `CINODE_LOAD_MORE_URL`, `CINODE_MAX_PAGES`, `CINODE_MAX_SITEMAP`, `CINODE_MAX_DETAILS`, `EWORK_API_URL`, `EWORK_MAX_PAGES`, `EWORK_MAX_SITEMAP`, `EWORK_MAX_DETAILS`, `KEYMAN_MAX_PAGES`, `KEYMAN_MAX_SITEMAP`, `KEYMAN_MAX_DETAILS`, `MAGNIT_GATEWAY_URL`, `MAGNIT_ALL_COUNTRIES`, `MAGNIT_PAGE_SIZE`, `MAGNIT_MAX_PAGES`, `MAGNIT_MAX_DETAILS`, `EMAGINE_API_URL`, `EMAGINE_SEARCH_BODY`, `EMAGINE_ALL_COUNTRIES`, `EMAGINE_MAX_PAGES`, `EMAGINE_MAX_SITEMAP`, `EMAGINE_MAX_DETAILS`, `PLATSBANKEN_MAX_KEYWORDS`, `PLATSBANKEN_PER_KEYWORD`, `JOBTECH_API_URL`, `JOBTECH_API_KEY`, `ITJOBB_MAX_DETAILS`, `KVADRAT_MAX_PAGES`, `ADADIGITAL_MAX_DETAILS`, `NEXER_ALL_COUNTRIES`, `WISE_MAX_PAGES`, `WISE_MAX_DETAILS`, `EXPERIS_MAX_DETAILS`, `EXPERIS_ALL_TYPES`, `ACADEMICWORK_MAX_DETAILS`, `ACADEMICWORK_ALL_TYPES`, `RIGHTPEOPLE_ALL_COUNTRIES`, `GIGSTEP_MAX_DETAILS`, `GIGSTEP_ALL_TYPES`, `ASOCIETY_ALL_COUNTRIES`, `TED_QUERY`, `TED_FIELDS`, `TED_MAX_PAGES`, `TED_ALL_TYPES`, `DATABASE_URL` (historik), `CRON_SECRET`, `HISTORY_KEYWORDS`.
 3. Sätt er domän under *Settings → Domains*.
 
 Efter första deployen: öppna `/api/debug` för att se hur Brainvilles söksida
