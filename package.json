@@ -12,11 +12,13 @@
   "dependencies": {
     "cheerio": "^1.2.0",
     "next": "^15.5.26",
+    "pg": "^8.23.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "typescript": "^5.9.3"
   }
